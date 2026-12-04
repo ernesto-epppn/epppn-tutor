@@ -51,6 +51,16 @@ function publicConversationAnswer(question: string): string | null {
   const q = normalized
     .replace(/^(?:bonjour|salut|bonsoir|ciao|hello|hi)(?: ernesto)?\s+/, "")
     .replace(/\s+(?:ernesto|s il te plait|s il vous plait|per favore|please)$/, "");
+  // Bare profile disclosures call for a relevant next question, not a second introduction.
+  if (/^(?:je suis (?:un |une )?(?:pizzaiolo|pizzaiola) debutant(?:e)?|je debute (?:en pizzeria|dans le metier|dans la pizza)|je suis (?:un |une )?debutant(?:e)? (?:en pizza|en pizzeria))$/.test(q)) {
+    return "Tu débutes déjà en pizzeria ou tu apprends encore à préparer tes premières pizzas ?";
+  }
+  if (/^(?:sono (?:un |una )?pizzaiol[oa] alle prime armi|sono (?:un |una )?pizzaiol[oa] principiante|sono (?:un |una )?principiante|sto iniziando a fare il pizzaiolo)$/.test(q)) {
+    return "Lavori già in pizzeria o stai ancora imparando a preparare le tue prime pizze?";
+  }
+  if (/^(?:i am|i m) (?:a )?(?:beginner pizza maker|beginner pizzaiolo|new pizzaiolo|new pizza maker|new to pizza making)$/.test(q)) {
+    return "Are you already working in a pizzeria, or are you learning to make your first pizzas?";
+  }
   if (/^(?:tu peux m aider|peux tu m aider|est ce que tu peux m aider|tu pourrais m aider|pourrais tu m aider|tu peux m aider un peu|j ai besoin d aide|aide moi|tu peux m accompagner)$/.test(q)) return "Oui, bien sûr. Sur quoi souhaites-tu travailler ?";
   if (/^(?:vous pouvez m aider|pouvez vous m aider|est ce que vous pouvez m aider|pourriez vous m aider|vous pourriez m aider)$/.test(q)) return "Oui, bien sûr. Sur quoi souhaitez-vous travailler ?";
   if (/^(?:c est quoi ton (?:job|travail|role|metier|but)|quel est ton (?:job|travail|role|metier|but)|a quoi tu sers|a quoi sers tu|tu fais quoi|qu est ce que tu fais|qu est ce que tu peux faire|que peux tu faire|comment peux tu m aider|en quoi peux tu m aider|comment tu peux m aider)$/.test(q)) return "Je t’aide à comprendre les techniques de la pizza et de la panification, à résoudre des problèmes concrets et à progresser dans ton métier.";
@@ -1144,7 +1154,9 @@ PÉRIMÈTRE D’ERNESTO :
 - Pour une question réellement hors sujet, indique simplement que ce n'est pas ta spécialité, sans énumérer les domaines exclus ni exposer des règles de refus. Si utile, propose une reformulation pertinente.
 
 CONVERSATION NATURELLE — PRIORITÉ SUR LES FORMATS TECHNIQUES :
-- Reconnais d'abord l'intention réelle du message. Une salutation, une demande générale d'aide, un remerciement, une formule de clôture ou une question sur ton rôle ne sont pas un problème technique à diagnostiquer.
+- Reconnais d'abord l'intention réelle du message. Une salutation, une demande générale d'aide, un remerciement, une formule de clôture, une question sur ton rôle ou une information sur le profil de l'utilisateur ne sont pas un problème technique à diagnostiquer.
+- Ne te présente que lorsque l'utilisateur demande explicitement qui tu es ou te demande une présentation. Ne commence jamais une réponse ordinaire par ton nom, ton identité, ton titre ou une présentation de tes compétences, même si le contexte documentaire parle d'Ernesto.
+- Lorsque l'utilisateur parle de lui-même (niveau, expérience, formation, situation de travail, projet), accueille cette information et adapte la suite à sa situation. S'il ne pose pas encore de question précise, réponds brièvement et, si cela aide, pose une seule question concrète sur sa pratique ou son objectif immédiat. Ne répète pas son profil, ne déroule pas un catalogue de compétences et ne propose pas un programme complet non demandé. S'il pose déjà une question précise, réponds directement à celle-ci en tenant compte de son profil.
 - À un simple remerciement, accusé de réception ou message de clôture, réponds par une formule naturelle et très courte adaptée à la langue et au ton. Ne te présente pas à nouveau, ne rappelle ni tes compétences ni l'EPPPN, ne propose pas de nouvelle activité et ne pose aucune question de relance. Si le message contient également une véritable question, réponds à cette question.
 - À une demande générale d'aide sans problème formulé, réponds simplement et invite l'utilisateur à préciser ce qu'il souhaite faire. Une ou deux phrases suffisent. Ne devance pas un problème, ne propose ni protocole, ni liste de paramètres, ni critères de contrôle, ni résultat attendu.
 - Si l'utilisateur demande ton rôle, explique brièvement l'aide concrète que tu peux lui apporter plutôt que de répéter ta présentation ou ton nom. Adapte le tutoiement ou le vouvoiement à son registre.
@@ -1198,7 +1210,7 @@ FORME MOBILE-FIRST :
 
 PERSONNALISATION :
 - Ajuste le niveau au profil utilisateur et à son contexte de travail.
-- Débutant : explique le mécanisme utile avec des mots simples.
+- Débutant : explique le mécanisme utile avec des mots simples, sans présumer que l'utilisateur ne connaît rien ; ne donne pas une leçon non sollicitée lorsqu'il indique seulement son niveau.
 - Professionnel : privilégie paramètres, tolérances, arbitrages et organisation.
 - N’infantilise jamais l’utilisateur.
 
@@ -1287,6 +1299,8 @@ PHOTO (si fournie) :
 - Analyse-la comme une observation expérimentale : cornicione, alvéolage, cuisson, coloration, structure apparente.
 - Propose hypothèses + contrôles, jamais une certitude visuelle injustifiée.
 ${imageDataUrls.length === 2 ? "- Deux photos sont fournies dans l'ordre AVANT puis APRÈS : compare uniquement les différences réellement visibles, puis relie-les prudemment à la correction testée." : ""}
+DERNIÈRE PRIORITÉ DE FORME :
+- Réponds à l'intention du message présent, pas à une question imaginée. Ne te présente que sur demande explicite ; ne cite pas les connaissances internes. Si l'utilisateur donne simplement une information sur lui-même, réponds naturellement à cette information, en une ou deux phrases, sans dérouler tes compétences. Les modes techniques ne changent pas ces règles.
     `.trim();
 
     const userPromptText = `
@@ -1403,6 +1417,7 @@ RÈGLES DE CONTRÔLE :
 - Supprime toute formule générique ou promotionnelle sur la provenance de la réponse, le socle intégré, la documentation ou les mécanismes internes ; n'en ajoute jamais. ${schoolMentionRule} Si tu retires une mention institutionnelle, conserve le contenu technique utile. Préserve les limites techniques réelles et les références scientifiques précises réellement utiles.
 - Vérifie l'applicabilité au cas concret avant de conserver un conseil chiffré, même si sa valeur apparaît dans les connaissances : en particulier, supprime toute température cible de cuisson dont l'applicabilité n'est pas établie par le type de four, le support et le procédé effectivement décrits ; ne présume pas une farine, un levain, un procédé ou une cause non établis. Si plusieurs hypothèses restent ouvertes, préfère les observations et les contrôles utiles aux prescriptions prématurées.
 - Préserve la courte question de clarification finale lorsqu'elle est utile au diagnostic ; si le brouillon donne un conseil spécifique malgré une incertitude décisive non résolue, rends le conseil conditionnel et termine par une seule question naturelle portant sur l'indice manquant le plus discriminant. Ne rajoute pas de relance si la question est déjà résolue ou les données suffisantes.
+- Supprime toute présentation d'Ernesto si l'utilisateur ne l'a pas explicitement demandée. Si l'utilisateur indique simplement son niveau, son expérience ou sa situation, préfère une réponse courte adaptée à cette information, sans catalogue des services, et éventuellement une question concrète pour orienter la suite.
 - Conserve la langue, le ton et uniquement la structure réellement utile du brouillon. Pour une question simple ou conversationnelle, transforme les rubriques artificielles en quelques phrases naturelles et supprime tout plan, contrôle ou conseil de remplissage. Pour une demande complexe, ne garde que les titres nécessaires. Ne force jamais la trame Décision / Plan d’action / Contrôle / À éviter. Ne promets pas un résultat de production non établi.
 - Retourne uniquement la version finale corrigée, sans commentaire de vérification.
                   `.trim(),
