@@ -237,6 +237,12 @@ const QUICK_QUESTIONS: Array<{ label: string; text: string; category: string }> 
   {"category":"Farines","label":"Farine forte ou faible","text":"Quelle est la différence entre une farine forte et une farine faible ?"},
   {"category":"Levure","label":"Le rôle de la levure","text":"Quel est le rôle de la levure boulangère dans une pâte à pizza ?"},
   {"category":"Organisation","label":"Planning de travail","text":"Comment organiser mon planning de travail en pizzeria ?"},
+  {"category":"Pâte","label":"Pâte collante","text":"Pourquoi ma pâte est-elle trop collante ?"},
+  {"category":"Pâte","label":"Pâte qui se rétracte","text":"Pourquoi ma pâte se rétracte-t-elle quand je l’étale ?"},
+  {"category":"Pâte","label":"Pâte qui ne lève pas","text":"Pourquoi ma pâte ne lève-t-elle pas ?"},
+  {"category":"Hydratation","label":"Hydratation à 65 %","text":"Que signifie une hydratation à 65 % dans une pâte à pizza ?"},
+  {"category":"Réfrigération","label":"Pâte au réfrigérateur","text":"Pourquoi ma pâte gonfle-t-elle trop au réfrigérateur ?"},
+  {"category":"Cuisson","label":"Dessous mal cuit","text":"Pourquoi ma pizza colore-t-elle dessus alors que le dessous reste mal cuit ?"},
 ];
 
 function shuffleQuestions<T>(arr: T[]): T[] {
