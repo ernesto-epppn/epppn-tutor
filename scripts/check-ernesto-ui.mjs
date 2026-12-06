@@ -174,3 +174,13 @@ assert.match(tutorResetStyles, /\.appRoot \.ernestoTutorReset\{/, "Style the cle
 assert.match(tutorResetStyles, /@media\(max-width:550px\)/, "Keep the action usable on phones");
 
 console.log("Ernesto UI contracts verified.");
+
+// Admin question journal must remain paginated and aggregate on the database.
+const ragJournal=read("app/admin/AdminRagUsagePanel.tsx");
+const ragApi=read("app/api/admin/rag-usage/route.ts");
+assert.match(ragApi,/const PAGE_SIZE=25/);
+assert.match(ragApi,/\.range\(page\*PAGE_SIZE,/);
+assert.match(ragApi,/rpc\("ernesto_rag_admin_summary"/);
+assert.match(ragApi,/\.ilike\("question"/);
+assert.match(ragJournal,/view:"summary"/);
+assert.match(ragJournal,/AbortController/);

@@ -45,75 +45,35 @@ async function requireAdmin(req: Request) {
   return { supabase };
 }
 
-type RagSource = {
-  document_id?: number;
-  title?: string;
-  source?: string;
-  chunk_index?: number | null;
-  similarity?: number;
-};
-
+const PAGE_SIZE=25;
 export async function GET(req: Request) {
   const auth = await requireAdmin(req);
   if ("response" in auth) return auth.response;
-
-  const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
-  const [latestResult, periodResult] = await Promise.all([
-    auth.supabase
-      .from("ernesto_rag_usage_events")
-      .select("id,user_id,user_email,project_title,question,response_index,mode,rag_used,top_similarity,sources,created_at")
-      .order("created_at", { ascending: false })
-      .limit(120),
-    auth.supabase
-      .from("ernesto_rag_usage_events")
-      .select("rag_used,top_similarity,sources,created_at")
-      .gte("created_at", since)
-      .order("created_at", { ascending: false })
-      .limit(5000),
-  ]);
-
-  if (latestResult.error) return NextResponse.json({ error: latestResult.error.message }, { status: 500 });
-  if (periodResult.error) return NextResponse.json({ error: periodResult.error.message }, { status: 500 });
-
-  const period = periodResult.data || [];
-  const withRag = period.filter((row) => Number(row.rag_used || 0) > 0);
-  const similarities = withRag
-    .map((row) => Number(row.top_similarity))
-    .filter((value) => Number.isFinite(value));
-
-  const documentCounts = new Map<string, { title: string; source: string; count: number }>();
-  period.forEach((row) => {
-    const sources: RagSource[] = Array.isArray(row.sources) ? row.sources : [];
-    const seen = new Set<string>();
-    sources.forEach((source) => {
-      const key = String(source.document_id || source.title || "");
-      if (!key || seen.has(key)) return;
-      seen.add(key);
-      const current = documentCounts.get(key) || {
-        title: String(source.title || "Document EPPPN"),
-        source: String(source.source || "EPPPN"),
-        count: 0,
-      };
-      current.count += 1;
-      documentCounts.set(key, current);
-    });
-  });
-
-  const topDocuments = [...documentCounts.values()]
-    .sort((a, b) => b.count - a.count)
-    .slice(0, 8);
-
-  return NextResponse.json({
-    events: latestResult.data || [],
-    summary: {
-      period_days: 30,
-      responses: period.length,
-      responses_with_rag: withRag.length,
-      retrieval_rate: period.length ? withRag.length / period.length : 0,
-      avg_top_similarity: similarities.length
-        ? similarities.reduce((sum, value) => sum + value, 0) / similarities.length
-        : null,
-      top_documents: topDocuments,
-    },
-  });
+  const reply=(body:object,status=200)=>NextResponse.json(body,{status,headers:{"Cache-Control":"no-store"}});
+  const params=new URL(req.url).searchParams;
+  const period=params.get("period")||"30";
+  if(!["1","7","30","90","365","all"].includes(period))return reply({error:"Période invalide"},400);
+  const since=period==="all"?"1970-01-01T00:00:00.000Z":new Date(Date.now()-Number(period)*86400000).toISOString();
+  if(params.get("view")==="summary"){
+    const {data,error}=await auth.supabase.rpc("ernesto_rag_admin_summary",{p_since:since,p_include_documents:true});
+    if(error)return reply({error:"Statistiques indisponibles"},503);
+    return reply({summary:data});
+  }
+  const page=Number(params.get("page")||0);
+  if(!Number.isSafeInteger(page)||page<0||page>100000)return reply({error:"Page invalide"},400);
+  const user=params.get("user")||"";
+  const search=(params.get("q")||"").trim().slice(0,150);
+  const rag=params.get("rag")||"all";
+  if(!["all","without","with"].includes(rag)||user.length>320)return reply({error:"Filtre invalide"},400);
+  let query=auth.supabase.from("ernesto_rag_usage_events")
+    .select("id,user_id,user_email,project_title,question,response_index,mode,rag_used,top_similarity,sources,created_at",{count:"exact"})
+    .gte("created_at",since);
+  if(user==="__unknown")query=query.is("user_email",null);
+  else if(user)query=query.ilike("user_email",user.replace(/[\\%_]/g,"\\$&"));
+  if(search)query=query.ilike("question","%"+search.replace(/[\\%_]/g,"\\$&")+"%");
+  if(rag==="without")query=query.eq("rag_used",0);
+  if(rag==="with")query=query.gt("rag_used",0);
+  const {data,error,count}=await query.order("created_at",{ascending:false}).order("id",{ascending:false}).range(page*PAGE_SIZE,(page+1)*PAGE_SIZE-1);
+  if(error)return reply({error:"Journal indisponible"},503);
+  return reply({events:data||[],total:count??0,page,page_size:PAGE_SIZE});
 }

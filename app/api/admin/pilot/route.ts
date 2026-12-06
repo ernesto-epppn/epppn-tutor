@@ -153,7 +153,7 @@ export async function GET(req: Request) {
       supabase.auth.admin.listUsers({ page: 1, perPage: 1000 }),
       supabase.from("ernesto_access_events").select("user_id,email,created_at").order("created_at", { ascending: false }).limit(20000),
       supabase.from("ernesto_dossier_memory").select("user_id,project_id,turn_count,updated_at"),
-      supabase.from("ernesto_rag_usage_events").select("user_id,user_email,question,rag_used,top_similarity,mode,created_at").gte("created_at", since30).order("created_at", { ascending: false }).limit(5000),
+      supabase.rpc("ernesto_rag_admin_summary",{p_since:since30,p_include_documents:false}),
       supabase.from("ernesto_answer_feedback").select("user_id,project_title,question,rating,reason,rag_used,created_at").gte("created_at", since30).order("created_at", { ascending: false }).limit(2000),
       supabase.from("ernesto_runtime_events").select("user_id,user_email,route,mode,ok,status_code,latency_ms,model,model_requests,input_tokens,output_tokens,total_tokens,embedding_tokens,rag_used,image_count,estimated_cost_usd,error_code,grounding_status,grounding_source,prompt_guard,numeric_guard_triggered,created_at").gte("created_at", since30).order("created_at", { ascending: false }).limit(10000),
       supabase.from("documents").select("id,status,active,indexed_at,created_at").order("created_at", { ascending: false }),
@@ -211,16 +211,11 @@ export async function GET(req: Request) {
       dossierByUser.set(key, current);
     }
 
-    const ragRows = ragResult.data || [];
+    const ragSummary = ragResult.data || {};
     const ragByEmail = new Map<string, { questions: number; last: string | null; low: number }>();
-    for (const row of ragRows) {
-      const key = normalizeEmail(row.user_email);
-      if (!key) continue;
-      const current = ragByEmail.get(key) || { questions: 0, last: null, low: 0 };
-      current.questions += 1;
-      if (!current.last) current.last = row.created_at || null;
-      if (Number(row.rag_used || 0) === 0 || Number(row.top_similarity || 0) < 0.35) current.low += 1;
-      ragByEmail.set(key, current);
+    for (const row of ragSummary.users || []) {
+      const key = normalizeEmail(row.email);
+      if (key) ragByEmail.set(key,{questions:Number(row.questions||0),last:row.last||null,low:Number(row.low||0)});
     }
 
     const quotaRows = quotaResult.data || [];
@@ -275,7 +270,7 @@ export async function GET(req: Request) {
         access_count: access?.count || 0,
         accesses_7d: access?.count7 || 0,
         dossier_count: dossier?.count || 0,
-        question_count: rag?.questions || dossier?.turns || 0,
+        question_count: rag?.questions ?? 0,
         feedback_positive: feedback?.positive || 0,
         feedback_negative: feedback?.negative || 0,
         low_rag_questions: rag?.low || 0,
@@ -291,9 +286,9 @@ export async function GET(req: Request) {
       };
     });
 
-    const responses30 = ragRows.length;
-    const ragUsedRows = ragRows.filter((row: any) => Number(row.rag_used || 0) > 0);
-    const lowRagRows = ragRows.filter((row: any) => Number(row.rag_used || 0) === 0 || Number(row.top_similarity || 0) < 0.35);
+    const responses30 = Number(ragSummary.responses || 0);
+    const ragUsedCount = Number(ragSummary.responses_with_rag || 0);
+    const lowRagCount = Number(ragSummary.low_rag_count || 0);
     const positive = feedbackRows.filter((row: any) => Number(row.rating) > 0).length;
     const negative = feedbackRows.filter((row: any) => Number(row.rating) <= 0).length;
     const userEmailById = new Map(trainees.map((item: any) => {
@@ -381,9 +376,9 @@ export async function GET(req: Request) {
       quality: {
         period_days: 30,
         responses: responses30,
-        retrieval_rate: responses30 ? ragUsedRows.length / responses30 : 0,
-        low_rag_count: lowRagRows.length,
-        low_rag_rate: responses30 ? lowRagRows.length / responses30 : 0,
+        retrieval_rate: responses30 ? ragUsedCount / responses30 : 0,
+        low_rag_count: lowRagCount,
+        low_rag_rate: responses30 ? lowRagCount / responses30 : 0,
         feedback_total: positive + negative,
         feedback_positive: positive,
         feedback_negative: negative,
