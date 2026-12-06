@@ -116,6 +116,12 @@ assert.match(layout, /ernesto-recent-activities\.css/, "Load recent activity CSS
 // Commercial calculates with optional packaging and keeps the breakdown below the right-hand direct cost.
 const costing=read("app/ErnestoPizzaCosting.tsx");
 const costingCss=read("app/ernesto-pizza-costing.css");
+assert.match(costing, /new Set\(\["eau","bassinage","levure"\]\)/, "Exclude water and yeast from pizza food costing");
+assert.match(costing, /quantities\.filter\(i=>!nonCostedDoughKeys\.has\(i\.key\)\)/, "Exclude imported non-costed ingredients");
+assert.match(costing, /unit="g" nullable value=\{l\.grams===0\?null:l\.grams\}/, "A new ingredient has a blank weight");
+const contact=read("app/contact/page.tsx");
+assert.doesNotMatch(contact, /mailto:/, "Technical support must use an internal form");
+assert.match(contact, /fetch\("\/api\/support"/, "Submit support to internal endpoint");
 assert.match(costing, /packagingHt:null/, "Packaging remains blank by default");
 assert.match(costing, /<PriceField nullable value=\{packaging\}/, "Packaging input remains blank until entered");
 assert.doesNotMatch(costing, /ingredients>0&&packaging!==null/, "Blank optional packaging cannot block calculations");
