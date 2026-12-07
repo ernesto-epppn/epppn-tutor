@@ -17,11 +17,12 @@ type Props={supabase:SupabaseClient;userId?:string;records:RecordRow[];recipes:R
 const money=new Intl.NumberFormat("fr-FR",{style:"currency",currency:"EUR",maximumFractionDigits:2});
 const fmt=new Intl.NumberFormat("fr-FR",{maximumFractionDigits:2});
 function number(value:unknown){const n=Number(value);return Number.isFinite(n)&&n>=0&&n<=1000000?n:0;}
+const nonCostedDoughKeys=new Set(["eau","bassinage","levure"]);
 function initial(recipe?:Recipe):Costing{
  const id="pizza:"+crypto.randomUUID();
  const calc=recipe?calculateRecipe(recipe,recipeDefaults(recipe)):null;
  const units=calc?(recipe?.mode==="plaques"?calc.trays:calc.pieces):1;
- const lines:Line[]=calc?.quantities.map(i=>({
+ const lines:Line[]=calc?.quantities.filter(i=>!nonCostedDoughKeys.has(i.key)).map(i=>({
   id:i.key,name:i.label,grams:Math.round(i.grams/units*100)/100,priceKg:null,kind:"pate" as const
  }))||[{id:"farine",name:"Farine",grams:160,priceKg:null,kind:"pate"},
       {id:"sauce",name:"Sauce tomate",grams:90,priceKg:null,kind:"garniture"},
@@ -34,7 +35,7 @@ function parseCost(payload:Record<string,unknown>):Costing|null{
  const lines=payload.lines.slice(0,80).map((v:unknown)=>{const l=(v||{}) as Partial<Line>;
   return {id:String(l.id||crypto.randomUUID()),name:String(l.name||"").slice(0,100),
    grams:number(l.grams),priceKg:l.priceKg===null||l.priceKg===undefined?null:number(l.priceKg),
-   kind:l.kind==="pate"?"pate":"garniture"} as Line;});
+   kind:l.kind==="pate"?"pate":"garniture"} as Line;}).filter(l=>l.kind!=="pate"||!nonCostedDoughKeys.has(l.id));
  return {id:payload.id,name:String(payload.name||"Pizza"),recipeId:String(payload.recipeId||""),
   lines,packagingHt:payload.packagingHt===null||payload.packagingHt===undefined||
     (payload.version===2 && Number(payload.packagingHt)===0)?null:number(payload.packagingHt),
@@ -150,7 +151,7 @@ export default function ErnestoPizzaCosting({supabase,userId,records,recipes,onS
     <div className="epcTableHeading"><span>Ingrédient</span><span>Quantité g</span><span>Prix HT/kg</span><span>Coût HT</span><span/></div>
     {activeCost.lines.map(l=><div className="epcLine" key={l.id}>
       <input aria-label="Ingrédient" value={l.name} maxLength={100} onChange={e=>patchLine(l.id,{name:e.target.value})}/>
-      <PriceField unit="g" value={l.grams} onChange={v=>patchLine(l.id,{grams:v||0})}/>
+      <PriceField unit="g" nullable value={l.grams===0?null:l.grams} onChange={v=>patchLine(l.id,{grams:v??0})}/>
       <PriceField unit="€/kg" nullable value={l.priceKg} onChange={v=>patchLine(l.id,{priceKg:v})}/>
       <strong>{l.priceKg===null?"—":money.format(l.grams*l.priceKg/1000)}</strong>
       <button type="button" aria-label={"Retirer "+l.name} onClick={()=>patch({lines:activeCost.lines.filter(x=>x.id!==l.id)})}>×</button>
@@ -196,7 +197,7 @@ export default function ErnestoPizzaCosting({supabase,userId,records,recipes,onS
       {saved.some(x=>x.cost.id===activeCost.id)?<button className="epcDelete" type="button" disabled={busy} onClick={()=>void remove()}>Supprimer la fiche</button>:null}
     </div>
 
-        <p className="epcMuted">Renseignez les prix HT/kg des ingrédients. L’emballage est facultatif : si son prix n’est pas indiqué, le calcul considère 0 €. La farine est incluse dans le coût.</p>
+        <p className="epcMuted">Renseignez les prix HT/kg des ingrédients. L’emballage est facultatif : si son prix n’est pas indiqué, le calcul considère 0 €. La farine est incluse dans le coût. L’eau et la levure de la pâte ne sont pas comptabilisées.</p>
    </div>
    <div className="epcCard epcSummary">
     <label>Prix de vente HT / pizza (modifiable)<PriceField nullable value={activeCost.sellingHt>0?activeCost.sellingHt:null} onChange={v=>patch({sellingHt:v||0})}/></label>
