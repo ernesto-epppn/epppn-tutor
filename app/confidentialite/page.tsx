@@ -31,6 +31,11 @@ export default function ConfidentialitePage() {
           </p>
         </div>
 
+        <div style={styles.section}>
+          <h2 style={styles.heading}>Demandes d’assistance</h2>
+          <p style={styles.text}>Les demandes envoyées par le formulaire, l’adresse de votre compte et leur état de traitement sont conservés côté serveur et accessibles à l’équipe chargée de l’administration pour traiter votre signalement.</p>
+        </div>
+
         <div style={styles.notice}>
           <strong>Conseil</strong>
           <p style={{ ...styles.text, marginTop: 6 }}>

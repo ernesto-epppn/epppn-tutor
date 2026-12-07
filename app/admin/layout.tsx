@@ -8,8 +8,9 @@ import AdminPilotConsole from "./AdminPilotConsole";
 import AdminRagUsagePanel from "./AdminRagUsagePanel";
 import AdminRolesPanel from "./AdminRolesPanel";
 import AdminRecipePanel from "./AdminRecipePanel";
+import AdminSupportPanel from "./AdminSupportPanel";
 
-type AdminSection = "pilot" | "management" | "knowledge" | "recipes" | "roles";
+type AdminSection = "pilot" | "management" | "knowledge" | "recipes" | "roles" | "support" | "queries";
 
 const ADMIN_SECTIONS: Array<{ key: AdminSection; label: string; note: string }> = [
   { key: "pilot", label: "Pilotage", note: "Santé, stagiaires, qualité et coûts" },
@@ -17,10 +18,12 @@ const ADMIN_SECTIONS: Array<{ key: AdminSection; label: string; note: string }> 
   { key: "knowledge", label: "Connaissances EPPPN", note: "PDF, RAG et diagnostic documentaire" },
   { key: "recipes", label: "Recettes", note: "Créer et modifier les recettes" },
   { key: "roles", label: "Rôles", note: "Utilisateur, formateur, administrateur" },
+  { key: "queries", label: "Questions", note: "Journal des requêtes et contrôle RAG" },
+  { key: "support", label: "Assistance", note: "Consulter et traiter les demandes" },
 ];
 
 function isAdminSection(value: unknown): value is AdminSection {
-  return value === "pilot" || value === "management" || value === "knowledge" || value === "recipes" || value === "roles";
+  return value === "pilot" || value === "management" || value === "knowledge" || value === "recipes" || value === "roles" || value === "support" || value === "queries";
 }
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -179,7 +182,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
         <div className={section === "knowledge" ? "adminPane active" : "adminPane"} aria-hidden={section !== "knowledge"}>
           <AdminLargePdfPanelV5 />
-          <AdminRagUsagePanel />
         </div>
 
         <div className={section === "recipes" ? "adminPane active" : "adminPane"} aria-hidden={section !== "recipes"}>
@@ -189,6 +191,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         <div className={section === "roles" ? "adminPane active" : "adminPane"} aria-hidden={section !== "roles"}>
           <AdminRolesPanel />
         </div>
+        {section === "queries" && <div className="adminPane active"><AdminRagUsagePanel /></div>}
+        {section === "support" && <div className="adminPane active"><AdminSupportPanel supabase={supabase}/></div>}
       </div>
 
       <AdminLargePdfBridge />
