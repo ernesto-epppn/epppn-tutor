@@ -1,5 +1,5 @@
 /**
- * Bibliographie de secours pour les questions de panification au levain naturel.
+ * Bibliographie complémentaire pour la fermentation, le levain et les allégations nutritionnelles.
  * Le corpus EPPPN / Modernist Pizza demeure prioritaire. Ces fiches sont des
  * synthèses de travaux publiés, pas des transcriptions ni des protocoles chiffrés.
  */
@@ -24,9 +24,16 @@ function normalize(value: unknown): string {
     .trim();
 }
 
-/** Intentionnellement restrictif : pas de repli sur la cuisine ou la pizza générale. */
+/** Les références nutritionnelles peuvent aussi porter sur les pâtes levées à la levure, sans présupposer un levain. */
+export function isFermentationNutritionQuestion(question: string): boolean {
+  const text = normalize(question);
+  return /\b(digest\w*|diger\w*|fructan\w*|fodmap\w*|phytat\w*|biodisponib\w*|bioaccessib\w*|glycem\w*|celia\w*)\b/.test(text);
+}
+
+/** Intentionnellement restrictif : pas de repli sur la cuisine générale. */
 export function isNaturalFermentationQuestion(question: string): boolean {
   const text = normalize(question);
+  if (isFermentationNutritionQuestion(question)) return true;
   if (/\b(levain|sourdough|lievito madre|pasta madre|levito madre|fermentation naturelle|fermentazione naturale|panification naturelle|panificazione naturale|starter naturel|fermentation spontanee|fermentazione spontanea)\b/.test(text)) {
     return true;
   }
@@ -63,13 +70,19 @@ export async function retrieveNaturalSourdoughReferences(
   if (error) throw error;
 
   const sorted = ((data || []) as ScientificReference[])
-    .map((ref) => ({ ref, score: keywordRelevance(question, ref.keywords || []) }))
+    .map((ref) => {
+      const keywords = ref.keywords || [];
+      const score = keywordRelevance(question, keywords);
+      const nutritionBoost = score > 0 && isFermentationNutritionQuestion(question) &&
+        keywords.some((keyword) => isFermentationNutritionQuestion(keyword)) ? 5 : 0;
+      return { ref, score: score + nutritionBoost };
+    })
     .sort((a, b) => b.score - a.score || a.ref.id.localeCompare(b.ref.id));
 
   const references: ScientificReference[] = [];
   const perPublication = new Map<string, number>();
   for (const { ref, score } of sorted) {
-    if (score === 0 && references.length > 0) continue;
+    if (score === 0) continue;
     const key = ref.doi || ref.source_title;
     if ((perPublication.get(key) || 0) >= 2) continue;
     references.push(ref);

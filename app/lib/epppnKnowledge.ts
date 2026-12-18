@@ -53,7 +53,7 @@ export function expandTechnicalRetrievalQuery(message: string) {
 
 export function shouldVerifyTechnicalAnswer(question: string, answer: string) {
   const domain =
-    /(levain|levure|lievito|lievit|ferment|hydrat|idrat|farine|farina|four|forno|cuisson|cottur|temp[ée]rature|temperatura|biga|poolish|p[ée]triss|impast|pointage|appr[êe]t|maturation|p[âa]ton|cornicione)/i;
+    /(levain|levure|lievito|lievit|ferment|hydrat|idrat|farine|farina|four|forno|cuisson|cottur|temp[ée]rature|temperatura|biga|poolish|p[ée]triss|impast|pointage|appr[êe]t|maturation|p[âa]ton|cornicione|digest|dig[eé]r|fructan|fodmap|phytat|biodisponib|bioaccessib|gluten|glyc[ée]m)/i;
   const operational =
     /(\d|%|°|gram|\bg\b|kg|min|minute|heure|\bh\b|jour|dose|dosage|ratio|w\s?\d|protéine|proteina)/i;
   return domain.test(question) || (domain.test(answer) && operational.test(answer));
@@ -491,6 +491,7 @@ export async function secureTechnicalNumericAdvice(params: {
                   "Les valeurs listées comme NON AUTORISÉES doivent disparaître, ainsi que toute recommandation qui en dépend.",
                   "Tu peux conserver une valeur seulement si elle est directement présente dans la question ou les connaissances internes, ou si elle est le résultat exact d’un calcul entre une quantité utilisateur et une proportion explicitement documentée.",
                   "N’ajoute aucun nouveau chiffre. Si une valeur manque, formule la recommandation qualitativement et indique ce qu’il faut mesurer.",
+                  "Préserve expressément les corrections de prémisses, les limites scientifiques, les distinctions entre mécanisme et résultat démontré et les réserves nutritionnelles. Ne réintroduis aucune promesse de résultat ni causalité non démontrée.",
                   "Ne cite pas les sources internes. Retourne uniquement la réponse finale corrigée.",
                 ].join("\n"),
               },

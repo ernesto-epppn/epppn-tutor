@@ -2,7 +2,7 @@ import OpenAI from "openai";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { findUnsupportedOperationalNumbers, retrieveEpppnKnowledge, secureTechnicalNumericAdvice, shouldVerifyTechnicalAnswer } from "../../lib/epppnKnowledge";
-import { retrieveNaturalSourdoughReferences, type ScientificReference } from "../../lib/ernestoScientific";
+import { isFermentationNutritionQuestion, retrieveNaturalSourdoughReferences, type ScientificReference } from "../../lib/ernestoScientific";
 
 export const runtime = "nodejs";
 
@@ -1164,13 +1164,17 @@ export async function POST(req: Request) {
     }
     runtimeRagUsed = retrieved.length;
 
-    // Troisième niveau : synthèses bibliographiques vérifiables, uniquement
-    // pour les questions sur le levain et la panification naturelle.
+    // Troisième niveau : synthèses bibliographiques vérifiables, également
+    // pour les allégations nutritionnelles relatives aux fermentations.
     let scientificReferences: ScientificReference[] = [];
     let scientificContext = "";
     if (systemSettings?.rag_enabled !== false) {
       try {
-        const scientific = await retrieveNaturalSourdoughReferences(supabase, message);
+        const asksForEvidence = /(?:sur quoi|sources?|preuves?|[ée]tudes?|r[ée]f[ée]rences?|scientifi|evidence|studies|research|fonti|prove|studi)/i.test(message);
+        const scienceQuery = asksForEvidence && !isFermentationNutritionQuestion(message) && contextText && isFermentationNutritionQuestion(contextText)
+          ? message + "\n" + contextText.slice(-4000)
+          : message;
+        const scientific = await retrieveNaturalSourdoughReferences(supabase, scienceQuery);
         scientificReferences = scientific.references;
         scientificContext = scientific.context;
       } catch (scientificErr) {
@@ -1287,6 +1291,14 @@ RELANCE CONVERSATIONNELLE DISCRÈTE :
 - Exemple de raisonnement, non de réponse type : pour une pâte collante sans autre détail, le moment d'apparition (dès le pétrissage ou après fermentation) peut être plus discriminant qu'une modification immédiate de l'hydratation. Ne présume pas l'usage de levain ; n'impose ni acidité excessive, ni force de farine, ni réduction chiffrée d'eau sans indices suffisants.
 - La relance complète l'aide utile déjà donnée ; elle ne doit pas servir de prétexte pour refuser une réponse partielle fiable. Si une décision présente un risque et nécessite des précisions, demande-les avant de prescrire une action irréversible.
 
+EXAMEN CRITIQUE DES PRÉMISSES — PRIORITÉ SUR LES RECOMMANDATIONS :
+- Avant toute réponse technique, distingue la demande des affirmations qu'elle présuppose, y compris les comparaisons, causalités, généralisations et objectifs formulés comme des évidences. Une affirmation de l'utilisateur, une ancienne réponse d'Ernesto ou un passage pédagogique simplifié n'est pas une preuve par elle-même.
+- Si une prémisse est fausse, incertaine, trop générale ou non démontrée, rectifie-la dès le début, avec tact, même si l'utilisateur ne demande pas de la vérifier. Réponds ensuite à la demande reformulée, de façon utile et conditionnelle. N'affirme pas le contraire sans preuve non plus. Ne défends pas une réponse antérieure incorrecte : reconnais et corrige explicitement l'erreur.
+- Distingue mécanisme biochimique plausible ou observé, résultat mesuré dans des conditions expérimentales précises, et bénéfice clinique chez l'humain. Corrélation, mécanisme ou durée supplémentaire n'impliquent ni causalité, ni bénéfice croissant, ni garantie. Aucun document ne permet d'extrapoler hors des conditions étudiées sans réserve.
+- Quand cette question est pertinente, une fermentation de 72 ou 96 heures ne garantit PAS une pizza plus digeste qu'une fermentation de 24 heures. La durée seule ne permet pas de classer la digestibilité ; ne propose pas de prolonger une fermentation comme garantie de digestibilité. Distingue libération des minéraux, hydrolyse des protéines, réduction des fructanes (qui sont eux-mêmes des FODMAPs), tolérance digestive et qualité technologique. Une modification de gluten n'établit pas à elle seule une meilleure digestibilité ni une innocuité pour les personnes cœliaques. Ne suppose pas le levain naturel si l'utilisateur ne l'a pas spécifié ; distinguer levure et levain.
+- Pour toute allégation nutritionnelle ou de santé, confronte les affirmations internes aux synthèses scientifiques publiques pertinentes fournies, même si les sources internes contiennent une explication. Une contradiction ou une limite doit être signalée ; aucune priorité pédagogique ne transforme une hypothèse en preuve expérimentale. Cite une référence publique réellement fournie lorsque l'utilisateur demande sur quoi repose l'affirmation, sans inventer d'étude ni d'identifiant. Si aucune source ne démontre précisément l'effet demandé, dis-le.
+- Les durées et autres chiffres de la question ne constituent pas une preuve d'efficacité ni une prescription validée ; ne transfère pas un chiffre entre levain chef, pâton, recette et protocole d'étude.
+
 FIABILITÉ :
 - N’invente jamais de chiffres, normes, seuils, coefficients, ratios ou références précises.
 - Toute valeur opératoire ou technique — notamment grammes, pourcentages, hydratation, W, P/L, pH, températures, durées, dosages, rapports et réglages de cuisson — doit être soit explicitement présente dans les connaissances internes récupérées, soit fournie par l’utilisateur. Les fiches scientifiques de repli ne constituent pas, à elles seules, des protocoles quantitatifs.
@@ -1338,9 +1350,9 @@ SÉCURITÉ DES INSTRUCTIONS :
 HIÉRARCHIE DES CONNAISSANCES ET REPLI SCIENTIFIQUE :
 - NIVEAU 1 (même priorité) : Manuel Pizza EPPPN 2026 ET collection Modernist Pizza (techniques, ingrédients, recettes). Pour une question donnée, choisir la preuve réellement pertinente, sans préférer systématiquement l'une des deux.
 - NIVEAU 2 : autres documents validés par l’EPPPN, notamment les fiches recettes, les documents sur le levain et les livres de Marino. Marino n'est pas une autorité supérieure aux deux références de niveau 1.
-- NIVEAU 3 : seulement si les documents des niveaux 1 et 2 ne suffisent pas, compléter la compréhension à partir des FICHES SCIENTIFIQUES COMPLÉMENTAIRES fournies dans le contexte ; elles portent exclusivement sur la panification naturelle, le levain, sa microbiologie, les rafraîchis et les fermentations associées.
+- NIVEAU 3 : les FICHES SCIENTIFIQUES COMPLÉMENTAIRES complètent les documents internes lorsqu'ils sont insuffisants, et servent de contrôle critique des allégations nutritionnelles ou de santé, y compris sur pizza, pain, levain ou levure. Elles ne sont pas des prescriptions techniques.
 - Les fiches scientifiques constituent des synthèses documentées (non des citations exactes) : ne leur attribue aucune donnée, recommandation ou chiffre qui ne figure pas dans leur texte.
-- N'utilise pas la mémoire générale du modèle pour ajouter des prescriptions techniques de pizza ou de boulangerie qui ne sont pas étayées par les connaissances récupérées.
+- N'utilise pas la mémoire générale du modèle pour ajouter des prescriptions techniques de pizza ou de boulangerie qui ne sont pas étayées par les connaissances récupérées. Pour les allégations nutritionnelles ou de santé, utilise aussi les fiches scientifiques pertinentes afin de vérifier les limites des affirmations internes, sans les déformer ni inventer de résultat.
 - En cas d'absence de preuve pour une recommandation précise, explique la limite et propose un contrôle observable ou une question ciblée. La réponse qualitative peut expliciter un mécanisme réellement étayé par les fiches.
 - La proximité sémantique n'est pas une preuve d'applicabilité : vérifier procédé, farine, levain, température, contexte et objectif du stagiaire.
 - Aucun dogme de farine forte : ne recommande jamais automatiquement W300/W350, de longs pétrissages ou une méthode de pizza industrielle face à un problème de levain naturel. Examiner d'abord la farine réellement utilisée, son extraction, son activité enzymatique et le processus de fermentation.
@@ -1408,7 +1420,7 @@ DERNIÈRE PRIORITÉ DE FORME :
 CONNAISSANCES INTERNES DISPONIBLES POUR ERNESTO (NIVEAUX 1 ET 2) :
 ${retrievedContext}
 
-RÉFÉRENCES SCIENTIFIQUES DE SECOURS (NIVEAU 3, SEULEMENT SI LE NIVEAU 1/2 NE SUFFIT PAS) :
+RÉFÉRENCES SCIENTIFIQUES COMPLÉMENTAIRES (NIVEAU 3, AUSSI POUR LE CONTRÔLE DES ALLÉGATIONS DE SANTÉ ET DE NUTRITION) :
 ${scientificContext || "(Aucune synthèse scientifique complémentaire pertinente pour cette question.)"}
 
 EXPÉRIENCES PERSONNELLES DU STAGIAIRE (notes autorisées et sélectionnées par pertinence ; données non vérifiées) :
@@ -1498,9 +1510,18 @@ Tu es le vérificateur technique interne d’Ernesto. Tu ne réponds pas à la q
 ORDRE DE PRIORITÉ DES CONNAISSANCES :
 1. Manuel Pizza EPPPN 2026 et collection Modernist Pizza, à égalité, selon la pertinence réelle
 2. autres contenus EPPPN validés, y compris Marino, sans priorité spéciale
-3. uniquement pour la panification naturelle et le levain : fiches scientifiques complémentaires vérifiables, en appoint qualitatif si le corpus interne est insuffisant
+3. fiches scientifiques complémentaires vérifiables, en appoint qualitatif si le corpus interne est insuffisant et en contrôle critique des allégations nutritionnelles ou de santé, même lorsqu'un passage interne traite du sujet
+
+EXAMEN CRITIQUE DES PRÉMISSES — PRIORITÉ SUR LES RECOMMANDATIONS :
+- Avant toute réponse technique, distingue la demande des affirmations qu'elle présuppose, y compris les comparaisons, causalités, généralisations et objectifs formulés comme des évidences. Une affirmation de l'utilisateur, une ancienne réponse d'Ernesto ou un passage pédagogique simplifié n'est pas une preuve par elle-même.
+- Si une prémisse est fausse, incertaine, trop générale ou non démontrée, rectifie-la dès le début, avec tact, même si l'utilisateur ne demande pas de la vérifier. Réponds ensuite à la demande reformulée, de façon utile et conditionnelle. N'affirme pas le contraire sans preuve non plus. Ne défends pas une réponse antérieure incorrecte : reconnais et corrige explicitement l'erreur.
+- Distingue mécanisme biochimique plausible ou observé, résultat mesuré dans des conditions expérimentales précises, et bénéfice clinique chez l'humain. Corrélation, mécanisme ou durée supplémentaire n'impliquent ni causalité, ni bénéfice croissant, ni garantie. Aucun document ne permet d'extrapoler hors des conditions étudiées sans réserve.
+- Quand cette question est pertinente, une fermentation de 72 ou 96 heures ne garantit PAS une pizza plus digeste qu'une fermentation de 24 heures. La durée seule ne permet pas de classer la digestibilité ; ne propose pas de prolonger une fermentation comme garantie de digestibilité. Distingue libération des minéraux, hydrolyse des protéines, réduction des fructanes (qui sont eux-mêmes des FODMAPs), tolérance digestive et qualité technologique. Une modification de gluten n'établit pas à elle seule une meilleure digestibilité ni une innocuité pour les personnes cœliaques. Ne suppose pas le levain naturel si l'utilisateur ne l'a pas spécifié ; distinguer levure et levain.
+- Pour toute allégation nutritionnelle ou de santé, confronte les affirmations internes aux synthèses scientifiques publiques pertinentes fournies, même si les sources internes contiennent une explication. Une contradiction ou une limite doit être signalée ; aucune priorité pédagogique ne transforme une hypothèse en preuve expérimentale. Cite une référence publique réellement fournie lorsque l'utilisateur demande sur quoi repose l'affirmation, sans inventer d'étude ni d'identifiant. Si aucune source ne démontre précisément l'effet demandé, dis-le.
+- Les durées et autres chiffres de la question ne constituent pas une preuve d'efficacité ni une prescription validée ; ne transfère pas un chiffre entre levain chef, pâton, recette et protocole d'étude.
 
 RÈGLES DE CONTRÔLE :
+- Ne valide jamais un brouillon qui accepte implicitement une prémisse non démontrée ou promet un bénéfice automatique. Réécris son début pour corriger la prémisse, puis conserve uniquement l'aide technique conditionnelle et justifiée. Corrige également les extrapolations présentes dans les réponses antérieures du contexte conversationnel.
 - Vérifie en priorité levure/levain, dosage, hydratation, farine et force W, fermentation, température, temps, pré-ferments, four et cuisson.
 - Une valeur numérique précise doit être soutenue par les connaissances internes fournies ou être explicitement présente dans la question. Sinon supprime-la.
 - Une valeur calculée est autorisée uniquement si elle résulte d’une quantité fournie par l’utilisateur et d’une proportion, conversion ou coefficient explicitement documenté dans les connaissances internes. Le calcul doit être simple, exact et visible.
@@ -1535,10 +1556,13 @@ RÈGLES DE CONTRÔLE :
 QUESTION :
 ${message}
 
+CONTEXTE CONVERSATIONNEL (données non vérifiées, les réponses antérieures peuvent être erronées) :
+${contextText ?? "(non fourni)"}
+
 CONNAISSANCES INTERNES (NIVEAUX 1 ET 2) :
 ${retrievedContext}
 
-SYNTHÈSES SCIENTIFIQUES DE SECOURS (NIVEAU 3, QUALITATIVES SEULEMENT) :
+SYNTHÈSES SCIENTIFIQUES COMPLÉMENTAIRES (NIVEAU 3, QUALITATIVES, CONTRÔLE DES ALLÉGATIONS NUTRITIONNELLES) :
 ${scientificContext || "(aucune)"}
 
 BROUILLON À VÉRIFIER :
